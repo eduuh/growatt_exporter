@@ -1,0 +1,86 @@
+# Solar view
+
+A web page for a home solar system: what is flowing where, today against yesterday, charts, totals, batteries and the inverter's settings. React and TypeScript, with no other libraries. One page can show several inverters of different makes.
+
+## Try it
+
+```bash
+cd web
+npm ci
+npm run dev      # a made-up house, so no inverter is needed
+npm test
+```
+
+To work on it with a real site's readings:
+
+```bash
+SOLAR_SITE=https://solar.example npm run dev
+```
+
+## How it fits together
+
+```
+config.json ─> system ─┬─ driver   what this make of inverter calls things   src/drivers
+                       └─ source   where the readings are kept               src/sources
+                              │
+                        named readings, such as loadPower and charge         src/core/types.ts
+                              │
+                            pages                                            src/pages
+```
+
+Pages know only the names in `src/core/types.ts`. They never see a metric name, a query or a make of inverter, so a new inverter needs no change to them.
+
+| To add | Write | List it in |
+|---|---|---|
+| An inverter | a driver, one file: [the guide](docs/adding-an-inverter.md) | `src/drivers/index.ts` |
+| A store other than VictoriaMetrics | a `Source`; `demo.ts` is the simplest example | `src/sources/index.ts` |
+| A battery that reports for itself | its metric names | `src/drivers/batteries.ts` |
+| A tab | a component; see below | `src/pages/index.ts` |
+| A chart of one more reading | one line | `SMALL` in `src/pages/Charts.tsx` |
+
+The types say what each of these must have, and `npm run check` tells you what is missing.
+
+### A tab
+
+```tsx
+import { W, useHere, useLoad } from "../core";
+import { Facts, Panel } from "../components/ui";
+
+export function Week() {
+  const { system } = useHere();                                          // the chosen inverter
+  const load = useLoad(() => system.source.average("loadPower", 7 * 86400));   // reads now and every two minutes
+  return <Panel title="This week"><Facts rows={[["Average load", load == null ? "–" : W(load)]]} /></Panel>;
+}
+```
+
+Then, in `src/pages/index.ts`: `{ id: "week", title: "Week", View: Week }`.
+
+## config.json
+
+Read when the page opens, so a site is set up without building anything. `public/config.json` is the demo's; put your own next to the built files. Every option is described in `SiteConfig` and `SystemConfig` in `src/core/types.ts`. A small one:
+
+```json
+{
+  "title": "Solar",
+  "timeZone": "Africa/Nairobi",
+  "place": [-1.29, 36.82],
+  "tariff": { "symbol": "KSh", "perKwh": 28 },
+  "systems": [
+    { "id": "house", "name": "House", "driver": "growatt-spf", "source": { "type": "victoria-metrics", "url": "api/v1/" }, "since": "2026-07-09" }
+  ]
+}
+```
+
+With more than one system, the header has a button for each.
+
+The `victoria-metrics` source uses functions that plain Prometheus lacks. The web server has to pass `api/v1/query` and `api/v1/query_range` on to the store, and should pass nothing else: the store's other paths can delete.
+
+## Deploying
+
+A merge to `master` builds the page and puts the files on the branch `web-dist`. Serve them with any web server, or let Flux pull that branch: it holds a `kustomization.yaml` that makes a ConfigMap, `solar-page`, of them. [eduuh/homelab](https://github.com/eduuh/homelab) does that in `cluster/monitoring/solar-view.yaml`, with its own `config.json`.
+
+## Look
+
+The colours, type and shapes copy the blog's theme, `build-log-theme` in eduuh/wira360. The four power colours are the page's own: every two of them can be told apart with any common colour blindness, in both themes.
+
+The fonts are the Latin variable files of Inter, Space Grotesk and JetBrains Mono from Fontsource 5.2.8, each under the [SIL Open Font License 1.1](https://openfontlicense.org).
