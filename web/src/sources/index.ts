@@ -15,7 +15,14 @@ export interface SourceContext {
   outVolts: number;
   fullAt: number;
 }
-export interface SourceKind { id: string; make(context: SourceContext): Source }
+export interface SourceKind {
+  id: string;
+  /** What setup calls it. */
+  name: string;
+  make(context: SourceContext): Source;
+  /** For setup: the labels of every load series there now, by which to tell inverters apart. */
+  find?(options: SourceConfig, driver: InverterDriver): Promise<Record<string, string>[]>;
+}
 
 /** Every kind of place readings can come from. config.json picks one by its id. */
 export const sources: SourceKind[] = [victoriaMetrics, demo];

@@ -1,6 +1,7 @@
 import { describe as group, expect, it } from "vitest";
 import { makeSite } from "../src/core/config";
 import { fill, holes } from "../src/core/format";
+import { idFor, putSystem, tellApart } from "../src/core/setup";
 import { describe, levelsOf, toState } from "../src/core/state";
 import { DAY, makeClock, nights } from "../src/core/time";
 import type { Readings, SiteConfig } from "../src/core/types";
@@ -100,6 +101,38 @@ group("config", () => {
     const two = (a: object, b: object) => makeSite({ ...good, systems: [a, b].map((source, i) => ({ id: `s${i}`, name: "", driver: i ? "srne" : "growatt-spf", source: { type: "victoria-metrics", ...source } })) });
     expect(() => two({}, {})).toThrow('reads the same series as "s0"');
     expect(two({ match: { site: "" } }, { match: { site: "b" } }).systems).toHaveLength(2);
+  });
+});
+
+group("setup", () => {
+  const load = (labels: object) => ({ __name__: "solar_load_power", topic: "inverter_1", ...labels });
+  const system = (id: string, match?: Record<string, string>) => ({ id, name: id, driver: "growatt-spf", source: { type: "victoria-metrics", ...match ? { match } : {} } });
+  const site = (...systems: ReturnType<typeof system>[]): SiteConfig => ({ title: "Home", timeZone: "Africa/Nairobi", systems });
+  it("needs no labels for one inverter, and sees when it is several in parallel", () => {
+    expect(tellApart([load({ job: "a" })], "topic")).toEqual([{ match: {}, parallel: false }]);
+    expect(tellApart([load({}), load({ topic: "inverter_2" })], "topic")).toEqual([{ match: {}, parallel: true }]);
+  });
+  it("tells inverters apart by one label, and by an address only when it must", () => {
+    expect(tellApart([load({ instance: "a:1" }), load({ instance: "b:1", site: "shed" })], "topic").map(f => f.match)).toEqual([{ site: "" }, { site: "shed" }]);
+    expect(tellApart([load({ instance: "a:1" }), load({ instance: "b:1" })], "topic").map(f => f.match)).toEqual([{ instance: "a:1" }, { instance: "b:1" }]);
+  });
+  it("gives the first inverter its own labels when a second one joins it", () => {
+    const found = tellApart([load({}), load({ site: "shed" })], "topic"), both = putSystem(site(system("house")), system("shed", { site: "shed" }), found);
+    expect(both.systems.map(s => s.source.match)).toEqual([{ site: "" }, { site: "shed" }]);
+    expect(makeSite(both).systems).toHaveLength(2);
+  });
+  it("refuses the same inverter twice", () => {
+    expect(() => putSystem(site(system("house")), system("again"), tellApart([load({})], "topic"))).toThrow('"house" already shows');
+    expect(() => putSystem(site(system("house", { site: "" })), system("again", { site: "" }), tellApart([load({}), load({ site: "shed" })], "topic"))).toThrow('"house" is that inverter already');
+  });
+  it("changes one in place and keeps the rest of it", () => {
+    const next = putSystem(site({ ...system("house", { site: "" }), stoppedHint: "x" } as never, system("shed", { site: "shed" })), system("shed", { site: "barn" }));
+    expect(next.systems.map(s => [s.id, s.source.match])).toEqual([["house", { site: "" }], ["shed", { site: "barn" }]]);
+  });
+  it("makes ids that are free", () => {
+    expect(idFor("Maison d'été", [])).toBe("maison-d-ete");
+    expect(idFor("House", ["house"])).toBe("house-2");
+    expect(idFor("All", [])).toBe("all-2");
   });
 });
 

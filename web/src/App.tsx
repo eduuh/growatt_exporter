@@ -19,20 +19,22 @@ function useAddress(site: Site, pages: typeof every) {
   return { ...address, go };
 }
 
-export function App({ site }: { site: Site }) {
+export function App({ site, local }: { site: Site; local: boolean }) {
   const chosen = useMemo(() => site.config.pages ? site.config.pages.flatMap(id => every.find(p => p.id === id) ?? []) : every, [site]);
   const { system, page, go } = useAddress(site, chosen);
-  if (!system) return <All site={site} go={x => go(x, chosen[0]!.id)} />;
-  return <Shell key={system.config.id} site={site} system={system} pages={chosen.filter(p => p.shown?.(system) ?? true)} wanted={page} go={go} />;
+  if (!system) return <All site={site} local={local} go={x => go(x, chosen[0]!.id)} />;
+  return <Shell key={system.config.id} site={site} local={local} system={system} pages={chosen.filter(p => p.shown?.(system) ?? true)} wanted={page} go={go} />;
 }
 
-function Header({ site, system, open, demo, status, tone, children }: { site: Site; system: System | null; open(system: System | null): void; demo: boolean; status: string; tone: "" | "old" | "live"; children?: ReactNode }) {
+function Header({ site, local, system, open, demo, status, tone, children }: { site: Site; local: boolean; system: System | null; open(system: System | null): void; demo: boolean; status: string; tone: "" | "old" | "live"; children?: ReactNode }) {
   return <header>
     <div className="brand">{site.config.title}</div>
     {children}
     {site.systems.length > 1 && <nav className="systems" aria-label="Inverters">{[null, ...site.systems].map(x => <button key={x?.config.id ?? "all"} aria-pressed={x === system} onClick={() => open(x)}>{x?.config.name ?? "All"}</button>)}</nav>}
     {demo && <span className="demo">Demo, not real readings</span>}
+    {local && <a className="demo own" href="#setup" title="Set up in this browser. Others see the site's own config.json.">Only in this browser</a>}
     <div id="fresh" role="status" className={tone}>{status}</div>
+    <a className="gear" href="#setup" aria-label="Set up" title="Set up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9" /><circle cx="15.5" cy="7" r="2.5" /><circle cx="8.5" cy="17" r="2.5" /></svg></a>
   </header>;
 }
 
@@ -45,20 +47,20 @@ function useTab(title: string, badge: string, bad: boolean) {
   }, [title, badge, bad]);
 }
 
-function All({ site, go }: { site: Site; go(system: System | null): void }) {
+function All({ site, local, go }: { site: Site; local: boolean; go(system: System | null): void }) {
   const { systems } = site, [lives, setLives] = useState<(Live | null)[] | null>(null);
   // Each by itself: a store that does not answer must not hide the other inverters.
   useEvery(15, () => { Promise.all(systems.map(s => readLive(s).catch(error => { console.error(error); return null; }))).then(setLives); }, []);
   const silent = lives?.filter(l => !l?.state || l.latest.stopped).length ?? 0, out = lives?.some(l => l?.state && !l.state.gridUp) ?? false;
   useTab(site.config.title, silent ? `${silent} not reporting` : out ? "Grid out" : "", silent > 0 || out);
   return <div className="wrap">
-    <Header site={site} system={null} open={go} demo={systems.every(s => s.demo)} tone={!lives ? "" : silent ? "old" : "live"}
+    <Header site={site} local={local} system={null} open={go} demo={systems.every(s => s.demo)} tone={!lives ? "" : silent ? "old" : "live"}
       status={!lives ? "Loading" : silent ? `${silent} of ${systems.length} not reporting` : `${systems.length} live`} />
     <main aria-label="All inverters"><Overview site={site} lives={lives} /></main>
   </div>;
 }
 
-function Shell({ site, system, pages, wanted, go }: { site: Site; system: System; pages: typeof every; wanted: string | undefined; go(system: System | null, page: string): void }) {
+function Shell({ site, local, system, pages, wanted, go }: { site: Site; local: boolean; system: System; pages: typeof every; wanted: string | undefined; go(system: System | null, page: string): void }) {
   const [live, setLive] = useState<Live | null>(null), [failed, setFailed] = useState(false);
   const page = pages.find(p => p.id === wanted) ?? pages[0]!;
   const fail = useCallback((error: unknown) => { console.error(error); setFailed(true); }, []);
@@ -71,7 +73,7 @@ function Shell({ site, system, pages, wanted, go }: { site: Site; system: System
   const View = page.View;
   return <HereContext value={{ site: site.config, clock: site.clock, system, live, fail }}>
     <div className="wrap">
-      <Header site={site} system={system} open={x => go(x, page.id)} demo={system.demo} tone={!live && !failed ? "" : failed || stopped ? "old" : "live"}
+      <Header site={site} local={local} system={system} open={x => go(x, page.id)} demo={system.demo} tone={!live && !failed ? "" : failed || stopped ? "old" : "live"}
         status={failed ? "Cannot reach the readings" : !live ? "Loading" : stopped ? "Readings have stopped" : `Live, ${ago(live.latest.age ?? 0)}`}>
         <nav role="tablist" aria-label="Pages">{pages.map(p => <button key={p.id} role="tab" aria-selected={p === page} onClick={() => go(system, p.id)}>{p.title}</button>)}</nav>
       </Header>
