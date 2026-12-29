@@ -172,7 +172,11 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
 }
 
 /* the choice of inverter, when there is more than one */
-.systems { gap: 2px; }
+.systems { gap: 2px; flex-wrap: wrap; }
+.cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.cards .failed { margin: 0; }
+.charge { display: flex; align-items: center; gap: 12px; } .charge .bar { flex: 1; margin: 12px 0; } .charge > b { font: 600 18px var(--display); }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; }
 .systems button { min-height: 30px; padding: 3px 10px; }
 .systems button[aria-pressed=true] { background: var(--track); text-decoration: none; }
 .demo { border-radius: 4px; padding: 2px 7px; font: 600 11px var(--mono); text-transform: uppercase; color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }

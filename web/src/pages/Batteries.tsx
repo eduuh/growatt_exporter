@@ -2,10 +2,9 @@ import { W, percent, useHere, useLoad, type Colour, type Pack, type PackReading 
 import { Legend } from "../components/Legend";
 import { LineChart } from "../components/LineChart";
 import { Chip, Facts, Panel, Part, css } from "../components/ui";
-import { lastDay } from "./power";
+import { LINES as COLOURS, lastDay } from "./power";
 
-/* Drawn by themselves; a fifth pack has a panel and no line. */
-const COLOURS: Colour[] = ["battery", "battery-2", "house", "solar"];
+/* A fifth pack has a panel and no line. */
 const colourOf = (i: number) => COLOURS[i] ?? "ink-2";
 /* The inverter measures the same current at its end, so the two should agree. It lags by
    several seconds after a change, so averages are compared, and this far apart is fine. */

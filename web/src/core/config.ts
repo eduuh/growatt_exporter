@@ -29,18 +29,22 @@ export function makeSite(config: SiteConfig): Site {
   if (!config?.timeZone) throw new Error("config.json needs a timeZone, such as Africa/Nairobi.");
   if (!config.systems?.length) throw new Error("config.json needs at least one entry in systems.");
   const clock = makeClock(config.timeZone, config.locale);
-  const ids = new Set<string>();
+  const ids = new Set(["all"]), read = new Map<string, string>();
   const systems = config.systems.map((c): System => {
     const where = `config.json, system "${c.id}"`;
-    if (!/^[\w-]+$/.test(c.id ?? "") || ids.has(c.id)) throw new Error(`${where}: every system needs its own id, of letters, digits and dashes.`);
+    if (!/^[\w-]+$/.test(c.id ?? "") || ids.has(c.id)) throw new Error(`${where}: every system needs its own id, of letters, digits and dashes, and not "all".`);
     ids.add(c.id);
     const driver = pick(drivers, c.driver, "driver", where);
     const batteries = c.batteries ? pick(batteryDrivers, c.batteries, "battery driver", where) : null;
     const gridVolts = c.gridVolts ?? { out: 50, low: 200 }, fullAt = c.fullAt ?? 97;
     const kind = pick(sources, c.source?.type, "source", where);
+    // Two inverters that read the same series would both show the average of the two.
+    const same = JSON.stringify([driver.metrics.loadPower, c.source]), other = read.get(same);
+    if (other != null && kind.id !== "demo") throw new Error(`${where}: it reads the same series as "${other}". Give each a "match" in its source, with labels that tell them apart.`);
+    read.set(same, c.id);
     return {
       config: c, driver, batteries, gridVolts, fullAt, demo: kind.id === "demo",
-      source: kind.make({ options: c.source, driver, batteries, clock, outVolts: gridVolts.out, fullAt }),
+      source: kind.make({ options: c.source, driver, batteries, clock, parallel: c.parallel, outVolts: gridVolts.out, fullAt }),
       since: c.since ? clock.parse(c.since) : clock.addDays(now(), -59),
       wrongClock: (c.wrongClock ?? []).map(([a, b]) => [clock.parse(a), clock.parse(b)]),
     };

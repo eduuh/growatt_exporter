@@ -3,7 +3,9 @@ import type { Series } from "../components/LineChart";
 import type { LegendEntry } from "../components/Legend";
 
 /** The four flows, on every chart and in every table in this order and these colours. */
-const POWER: [name: string, colour: Colour, id: Reading][] = [["Load", "house", "loadPower"], ["Solar", "solar", "solarPower"], ["Grid", "grid", "gridPower"], ["Battery", "battery", "batteryPower"]];
+export const POWER: [name: string, colour: Colour, id: Reading][] = [["Load", "house", "loadPower"], ["Solar", "solar", "solarPower"], ["Grid", "grid", "gridPower"], ["Battery", "battery", "batteryPower"]];
+/** For lines that are batteries or inverters, by their order. */
+export const LINES: Colour[] = ["battery", "battery-2", "house", "solar"];
 /** Those of them this inverter reports. */
 export const powerOf = (driver: InverterDriver) => POWER.filter(([, , id]) => driver.metrics[id]);
 export const powerLegend = (driver: InverterDriver) => powerOf(driver).map(([name, colour]): LegendEntry => [name === "Battery" ? "Battery, below 0 in use" : name, colour]);

@@ -5,7 +5,7 @@ export function Inverter() {
   const { system: { driver, config }, live } = useHere(), readings = live?.latest.readings ?? {};
   return <>
     <div className="grid two" style={{ marginTop: 20 }}>
-      <Panel title="Readings"><Facts rows={driver.readings.map(([label, text]) => [label, fill(text, readings)])} /></Panel>
+      <Panel title="Readings" side={<span className="unit">{driver.name}</span>}><Facts rows={driver.readings.map(([label, text]) => [label, fill(text, readings)])} /></Panel>
       <Panel title="Settings"><Facts rows={driver.settings.map(([label, text]) => [label, fill(text, readings)])} />{driver.settingsNote && <p className="note">{driver.settingsNote}</p>}</Panel>
     </div>
     {config.connect && <div className="grid two">{config.connect.map(c => <Panel key={c.title} title={c.title}>

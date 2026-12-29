@@ -5,6 +5,6 @@
   "tariff": { "symbol": "KSh", "perKwh": 28 },
   "systems": [
     { "id": "house", "name": "House", "driver": "growatt-spf", "source": { "type": "demo", "seed": 1 }, "batteries": "battery-pack" },
-    { "id": "workshop", "name": "Workshop", "driver": "growatt-spf", "source": { "type": "demo", "seed": 2 } }
+    { "id": "workshop", "name": "Workshop", "driver": "srne", "source": { "type": "demo", "seed": 2 } }
   ]
 }

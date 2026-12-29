@@ -2,36 +2,38 @@
 
 A driver says where an inverter's readings are kept and what its settings are. It does not read the inverter: something else must already put the readings in the store, such as Solar Assistant, `growatt_exporter` or a script of your own.
 
-SRNE is the example here. **The metric names and levels in it are examples, not checked against an SRNE.** Replace them with the names in your store. In VictoriaMetrics, `{__name__=~"srne_.+"}` lists them.
+Growatt SPF and SRNE are there already, for inverters read through Solar Assistant. It uses the same topics for every make, so a driver for another make read through it is short: copy `src/drivers/srne.ts`, which starts from `...solarAssistant`, and change the id, the name and the rows.
+
+The example below is for an inverter read some other way. "Acme" and its metric names are made up; use the names in your store. In VictoriaMetrics, `{__name__=~"acme_.+"}` lists them.
 
 ## 1. Write the driver
 
-`src/drivers/srne.ts`:
+`src/drivers/acme.ts`:
 
 ```ts
 import type { InverterDriver } from "../core/types";
 
-export const srne: InverterDriver = {
-  id: "srne",
-  name: "SRNE",
+export const acme: InverterDriver = {
+  id: "acme",
+  name: "Acme",
   metrics: {
-    loadPower: "srne_load_watts",
-    solarPower: "srne_pv_watts",
-    gridPower: "srne_grid_watts",
-    gridVolts: "srne_grid_volts",
+    loadPower: "acme_load_watts",
+    solarPower: "acme_pv_watts",
+    gridPower: "acme_grid_watts",
+    gridVolts: "acme_grid_volts",
     // This page has the battery above zero while charging. Turn it round if yours is the other way.
-    batteryPower: { metric: "srne_battery_watts", scale: -1 },
-    batteryVolts: "srne_battery_volts",
-    charge: "srne_battery_soc",
-    outputVolts: "srne_output_volts",
-    temperature: "srne_temperature",
+    batteryPower: { metric: "acme_battery_watts", scale: -1 },
+    batteryVolts: "acme_battery_volts",
+    charge: "acme_battery_soc",
+    outputVolts: "acme_output_volts",
+    temperature: "acme_temperature",
     // Any name of your own works too, for the lists below.
-    busVolts: "srne_bus_volts",
+    busVolts: "acme_bus_volts",
   },
   energy: {
     // Counters in kWh. These two are in Wh.
-    used: { metric: "srne_load_wh_total", scale: 0.001 },
-    solar: { metric: "srne_pv_wh_total", scale: 0.001 },
+    used: { metric: "acme_load_wh_total", scale: 0.001 },
+    solar: { metric: "acme_pv_wh_total", scale: 0.001 },
   },
   // The Inverter page: {reading|unit|decimals}
   readings: [
@@ -47,14 +49,12 @@ export const srne: InverterDriver = {
 
 Only `loadPower` is required. Leave out what the inverter does not report, and the parts of the page that need it are left out too.
 
-If the inverter is read through Solar Assistant, its metrics have the same names for every make. Start from those, as `growatt-spf.ts` does: `...solarAssistant`.
-
 ## 2. List it
 
 In `src/drivers/index.ts`:
 
 ```ts
-export const drivers: InverterDriver[] = [growattSpf, srne];
+export const drivers: InverterDriver[] = [growattSpf, srne, acme];
 ```
 
 `npm test` now checks it too: every reading it shows must be one it has.
@@ -64,14 +64,16 @@ export const drivers: InverterDriver[] = [growattSpf, srne];
 In `config.json`, by itself or next to another inverter:
 
 ```json
-{ "id": "srne", "name": "SRNE", "driver": "srne", "source": { "type": "victoria-metrics" }, "defaults": { "capacity": 5.1 } }
+{ "id": "workshop", "name": "Workshop", "driver": "acme", "source": { "type": "victoria-metrics" }, "defaults": { "capacity": 5.1 } }
 ```
 
 `capacity`, in kWh, is needed for "Full in about 2 hours". Give it in `defaults` if the inverter does not report it.
 
+The name is what the page shows, so call it after the place, not the make.
+
 ## Two inverters of the same make
 
-Give a metric its labels: `"srne_load_watts{inverter=\"2\"}"`. Make the driver with a function if you need several: `const srne = (n: number): InverterDriver => ({ id: `srne-${n}`, ... })`.
+They share the driver. Tell their series apart with `match`: see [Several inverters](../README.md#several-inverters).
 
 ## What the numbers must be
 
@@ -86,5 +88,6 @@ Give a metric its labels: `"srne_load_watts{inverter=\"2\"}"`. Make the driver w
 ## Things a driver can add
 
 - `heartbeat`: a counter of messages. When it stops, the page says so, even if the store still repeats the last reading.
+- `parallelLabel`: the label that differs between inverters in parallel, for `"parallel": true`.
 - `notes`: sentences about an odd state. `growatt-spf.ts` explains when the inverter is putting the grid first.
 - `defaults`: values to use until the inverter reports its own.

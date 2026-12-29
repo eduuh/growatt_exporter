@@ -17,6 +17,15 @@ To work on it with a real site's readings:
 SOLAR_SITE=https://solar.example npm run dev
 ```
 
+## Inverters it knows
+
+| Make | `driver` | Read through | State |
+|---|---|---|---|
+| Growatt SPF | `growatt-spf` | Solar Assistant, or a bridge with its topics | in daily use, on an SPF 3000TL HVM-24 |
+| SRNE HF, HT, HFP, HEV, HESP | `srne` | Solar Assistant, or a bridge with its topics | not yet tried on an SRNE |
+
+The make is a setting in `config.json`, not a choice on the page.
+
 ## How it fits together
 
 ```
@@ -71,7 +80,22 @@ Read when the page opens, so a site is set up without building anything. `public
 }
 ```
 
-With more than one system, the header has a button for each.
+## Several inverters
+
+Give each its own entry in `systems`, of any make. The site then opens on All: their power added up, a card for each, and a chart of them side by side. The header has a button for each one's own pages, with the names you gave them.
+
+When they share a store, `match` says which series are whose. An empty value means "without that label":
+
+```json
+"systems": [
+  { "id": "house", "name": "House", "driver": "growatt-spf", "source": { "type": "victoria-metrics", "match": { "site": "" } } },
+  { "id": "workshop", "name": "Workshop", "driver": "srne", "source": { "type": "victoria-metrics", "match": { "site": "workshop" } }, "defaults": { "capacity": 5.1 } }
+]
+```
+
+The label comes from whatever collects the readings, such as `labels` on a Prometheus scrape target. The page refuses to start when two entries would read the same series.
+
+Inverters in parallel that feed one house and are read by one Solar Assistant are one entry, with `"parallel": true`. Their power is added up.
 
 The `victoria-metrics` source uses functions that plain Prometheus lacks. The web server has to pass `api/v1/query` and `api/v1/query_range` on to the store, and should pass nothing else: the store's other paths can delete.
 

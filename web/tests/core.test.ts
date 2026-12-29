@@ -69,10 +69,24 @@ group.each(drivers.map(d => [d.id, d] as const))("driver %s", (_, driver) => {
 });
 
 group("queries", () => {
-  const make = (metrics: object) => queries({ driver: { ...growattSpf, metrics: { loadPower: "load", ...metrics }, energy: { used: { metric: "used_wh", scale: .001 } } }, batteries: null, outVolts: 50, fullAt: 97 });
+  const make = (metrics: object, more: object = {}) => queries({ ...more, driver: { ...growattSpf, metrics: { loadPower: "load", ...metrics }, energy: { used: { metric: "used_wh", scale: .001 } } }, batteries: null, outVolts: 50, fullAt: 97 });
   it("scales, and turns a sign round", () => {
-    expect(make({ batteryPower: { metric: 'watts{unit="2"}', scale: -1 } }).average({ metric: 'watts{unit="2"}', scale: -1 }, 900)).toBe('avg(avg_over_time(watts{unit="2"}[900s])) * -1');
+    expect(make({ batteryPower: { metric: 'watts{unit="2"}', scale: -1 } }).average("batteryPower", 900)).toBe('avg(avg_over_time(watts{unit="2"}[900s])) * -1');
     expect(make({}).energy!(900)).toBe('union(label_set(sum(sum_over_time((delta(used_wh[5m]) >= 0 < 3000)[900s:5m])) * 0.001, "r", "used"))');
+  });
+  it("picks one system out of a store of several", () => {
+    const q = make({ gridVolts: 'volts{phase="1"}' }, { options: { type: "victoria-metrics", match: { site: "workshop" } } });
+    expect(q.average("loadPower", 900)).toBe('avg(avg_over_time(load{site="workshop"}[900s]))');
+    expect(q.outHours).toContain('volts{phase="1",site="workshop"}');
+    expect(q.moving).toContain('inverter_1",site="workshop"}');
+    expect(q.energy!(900)).toContain('used_wh{site="workshop"}[5m]');
+    expect(q.latest).not.toMatch(/load\)/);
+  });
+  it("adds up the power of inverters in parallel, and only that", () => {
+    const q = make({ gridVolts: "volts" }, { parallel: true });
+    expect(q.average("loadPower", 900)).toBe("sum(avg(avg_over_time(load[900s])) by (topic))");
+    expect(q.average("gridVolts", 900)).toBe("avg(avg_over_time(volts[900s]))");
+    expect(q.peak("loadPower", 900)).toBe("max_over_time(sum(avg(load) by (topic))[900s:1m])");
   });
   it("asks nothing about what the inverter does not report", () => expect(make({})).toMatchObject({ outHours: undefined, gotFull: undefined, packs: null }));
 });
@@ -81,8 +95,11 @@ group("config", () => {
   const good = demoConfig as unknown as SiteConfig;
   it("takes the demo's", () => expect(makeSite(good).systems.map(s => s.config.id)).toEqual(["house", "workshop"]));
   it("says what is wrong", () => {
-    expect(() => makeSite({ ...good, systems: [{ ...good.systems[0]!, driver: "nope" }] })).toThrow('there is no driver "nope". There is: growatt-spf');
+    expect(() => makeSite({ ...good, systems: [{ ...good.systems[0]!, driver: "nope" }] })).toThrow('there is no driver "nope". There is: growatt-spf, srne.');
     expect(() => makeSite({ ...good, systems: [good.systems[0]!, good.systems[0]!] })).toThrow("needs its own id");
+    const two = (a: object, b: object) => makeSite({ ...good, systems: [a, b].map((source, i) => ({ id: `s${i}`, name: "", driver: i ? "srne" : "growatt-spf", source: { type: "victoria-metrics", ...source } })) });
+    expect(() => two({}, {})).toThrow('reads the same series as "s0"');
+    expect(two({ match: { site: "" } }, { match: { site: "b" } }).systems).toHaveLength(2);
   });
 });
 

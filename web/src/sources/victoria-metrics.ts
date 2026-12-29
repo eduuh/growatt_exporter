@@ -1,10 +1,9 @@
 import { DAY } from "../core/time";
-import { ENERGIES, type Energies, type Energy, type Metric, type Pack, type PackReading, type Point, type Reading, type Readings, type Source } from "../core/types";
+import { ADDED, ENERGIES, type Energies, type Energy, type Metric, type Pack, type PackReading, type Point, type Reading, type Readings, type Source } from "../core/types";
 import type { SourceContext, SourceKind } from ".";
 
 type Result = { metric: Record<string, string>; value: [number, string]; values: [number, string][] }[];
 
-const name = (m: Metric) => typeof m === "string" ? m : m.metric;
 const scale = (m: Metric) => typeof m === "string" ? 1 : m.scale;
 const times = (m: Metric) => scale(m) === 1 ? "" : ` * ${scale(m)}`;
 
@@ -14,7 +13,18 @@ const times = (m: Metric) => scale(m) === 1 ? "" : ` * ${scale(m)}`;
 const MAX_STEP_KWH = 3;
 
 /** The queries, apart from the fetching so that they can be tested. */
-export function queries({ driver, batteries, outVolts, fullAt }: Pick<SourceContext, "driver" | "batteries" | "outVolts" | "fullAt">) {
+export function queries({ driver, batteries, outVolts, fullAt, parallel, options }: Pick<SourceContext, "driver" | "batteries" | "outVolts" | "fullAt" | "parallel"> & { options?: SourceContext["options"] }) {
+  /** A metric with the labels that pick out this system, and any others. */
+  const pick = (metric: string, more: Record<string, string> = {}) => {
+    const labels = Object.entries({ ...options?.match, ...more }).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(",");
+    return !labels ? metric : metric.endsWith("}") ? `${metric.slice(0, -1)},${labels}}` : `${metric}{${labels}}`;
+  };
+  const name = (m: Metric) => pick(typeof m === "string" ? m : m.metric);
+  /* Averages, as one inverter can have two series for a moment while its exporter restarts. */
+  const together = (id: Reading, q: string) => !parallel || !ADDED.has(id) ? `avg(${q})` : driver.parallelLabel ? `sum(avg(${q}) by (${driver.parallelLabel}))` : `sum(${q})`;
+  const of = (id: Reading) => driver.metrics[id]!;
+  /* The most of the sum is not the sum of the mosts. Longer steps than a minute miss short peaks. */
+  const top = (f: "max" | "tmax", id: Reading, seconds: number) => parallel && ADDED.has(id) ? `${f}_over_time(${together(id, name(of(id)))}[${seconds}s:1m])` : `max(${f}_over_time(${name(of(id))}[${seconds}s]))`;
   const load = name(driver.metrics.loadPower), volts = driver.metrics.gridVolts, charge = driver.metrics.charge;
   /* A reader sometimes hangs and repeats its last reading, for 84 hours once. A load above
      zero that does not move at all for an hour is not real. */
@@ -23,13 +33,13 @@ export function queries({ driver, batteries, outVolts, fullAt }: Pick<SourceCont
   const energies = ENERGIES.filter(e => driver.energy[e]);
   return {
     stuck,
-    latest: all(Object.entries(driver.metrics).map(([id, m]) => [id, `avg(${name(m!)})${times(m!)}`])),
+    latest: all(Object.entries(driver.metrics).map(([id, m]) => [id, `${together(id, name(m!))}${times(m!)}`])),
     age: `min(time() - timestamp(${load}))`,
-    moving: driver.heartbeat && `sum(increase(${driver.heartbeat}[3m]))`,
-    series: (m: Metric, step: number) => `avg(avg_over_time(${name(m)}[${step}s]))${times(m)} unless ${stuck(Math.max(step, 3600))}`,
-    average: (m: Metric, seconds: number) => `avg(avg_over_time(${name(m)}[${seconds}s]))${times(m)}`,
-    peak: (m: Metric, seconds: number) => `max(max_over_time(${name(m)}[${seconds}s]))${times(m)}`,
-    peakAt: (m: Metric, seconds: number) => `max(tmax_over_time(${name(m)}[${seconds}s]))`,
+    moving: driver.heartbeat && `sum(increase(${pick(driver.heartbeat)}[3m]))`,
+    series: (id: Reading, step: number) => `${together(id, `avg_over_time(${name(of(id))}[${step}s])`)}${times(of(id))} unless ${stuck(Math.max(step, 3600))}`,
+    average: (id: Reading, seconds: number) => `${together(id, `avg_over_time(${name(of(id))}[${seconds}s])`)}${times(of(id))}`,
+    peak: (id: Reading, seconds: number) => `${top("max", id, seconds)}${times(of(id))}`,
+    peakAt: (id: Reading, seconds: number) => top("tmax", id, seconds),
     // Sums of five-minute steps rather than increase(). All counters in one query: the store answers few at a time.
     energy: energies.length ? (seconds: number) => all(energies.map(e => { const m = driver.energy[e]!; return [e, `sum(sum_over_time((delta(${name(m)}[5m]) >= 0 < ${MAX_STEP_KWH / scale(m)})[${seconds}s:5m]))${times(m)}`]; })) : null,
     outSteps: volts && ((step: number) => `min(min_over_time(${name(volts)}[${step}s]))${times(volts)} < ${outVolts} unless ${stuck(3600)}`),
@@ -40,9 +50,9 @@ export function queries({ driver, batteries, outVolts, fullAt }: Pick<SourceCont
     gotFull: charge && ((seconds: number) => `min(tfirst_over_time((max(${name(charge)}) >= ${fullAt} and max(max_over_time(${name(charge)}[1h] offset 5m)) < ${fullAt})[${seconds}s:5m]))`),
     wasFull: charge && ((seconds: number) => `min(tfirst_over_time((max(${name(charge)}) >= ${fullAt})[${seconds}s:5m]))`),
     stuckHours: `count_over_time(${stuck(3600)}[1d:1h])`,
-    packs: batteries && all([["up", batteries.up], ["cell", batteries.cellVolts], ["temperature", batteries.temperature], ...Object.entries(batteries.metrics)] as [string, string][]),
-    packAverages: batteries && all((["charge", "amps", "volts", "watts"] as const).map(id => [id, `avg_over_time(${batteries.metrics[id]}[5m])`])),
-    packSeries: batteries && ((pack: string, id: PackReading, step: number) => `avg(avg_over_time(${batteries.metrics[id]}{${batteries.labels.pack}=${JSON.stringify(pack)}}[${step}s]))`),
+    packs: batteries && all(([["up", batteries.up], ["cell", batteries.cellVolts], ["temperature", batteries.temperature], ...Object.entries(batteries.metrics)] as [string, string][]).map(([id, m]) => [id, pick(m)])),
+    packAverages: batteries && all((["charge", "amps", "volts", "watts"] as const).map(id => [id, `avg_over_time(${pick(batteries.metrics[id])}[5m])`])),
+    packSeries: batteries && ((pack: string, id: PackReading, step: number) => `avg(avg_over_time(${pick(batteries.metrics[id], { [batteries.labels.pack]: pack })}[${step}s]))`),
   };
 }
 
@@ -53,7 +63,7 @@ export function daily(ends: number[]): [number, number][] {
   return runs;
 }
 
-/** options: url, the store's API, by default next to the page. */
+/** options: url, the store's API, by default next to the page; match, see SourceConfig. */
 export const victoriaMetrics: SourceKind = {
   id: "victoria-metrics",
   make(context): Source {
@@ -81,7 +91,7 @@ export const victoriaMetrics: SourceKind = {
       if (query) for (const [a, b] of daily(ends)) for (const [k, points] of Object.entries(await ranges(query, a, b, DAY))) (out[k] ??= []).push(...points);
       return out;
     }
-    const metric = (id: Reading) => driver.metrics[id];
+    const has = (id: Reading) => driver.metrics[id] != null;
 
     return {
       async latest() {
@@ -89,11 +99,11 @@ export const victoriaMetrics: SourceKind = {
         const readings: Readings = Object.fromEntries(all.map(r => [r.metric.r!, +r.value[1]]));
         return { readings, age, stopped: age == null || age > 180 || !(moving && moving > 0) || frozen.length > 0 || readings.loadPower == null };
       },
-      async series(id, { t0, t1, step }) { const m = metric(id); return m ? range(q.series(m, step), t0, t1, step) : []; },
-      async average(id, seconds, at) { const m = metric(id); return m ? one(q.average(m, seconds), at) : null; },
+      async series(id, { t0, t1, step }) { return has(id) ? range(q.series(id, step), t0, t1, step) : []; },
+      async average(id, seconds, at) { return has(id) ? one(q.average(id, seconds), at) : null; },
       async peak(id, seconds, at) {
-        const m = metric(id); if (!m) return null;
-        const [value, when] = await Promise.all([one(q.peak(m, seconds), at), one(q.peakAt(m, seconds), at)]);
+        if (!has(id)) return null;
+        const [value, when] = await Promise.all([one(q.peak(id, seconds), at), one(q.peakAt(id, seconds), at)]);
         return value != null && when != null ? [when, value] : null;
       },
       async energy(seconds, at) { return q.energy ? Object.fromEntries((await instant(q.energy(seconds), at)).map(r => [r.metric.r, +r.value[1]])) as Energies : {}; },
@@ -109,7 +119,7 @@ export const victoriaMetrics: SourceKind = {
         return { got, was };
       },
       async days(ends) {
-        const [energy, peak, got, was, bad] = await Promise.all([perDay(q.energy?.(DAY), ends), perDay(q.peak(driver.metrics.loadPower, DAY), ends),
+        const [energy, peak, got, was, bad] = await Promise.all([perDay(q.energy?.(DAY), ends), perDay(q.peak("loadPower", DAY), ends),
           perDay(q.gotFull && q.gotFull(DAY), ends), perDay(q.wasFull && q.wasFull(DAY), ends), perDay(q.stuckHours, ends)]);
         return {
           energy: Object.fromEntries(ENERGIES.map(e => [e, new Map(energy[e])])) as Record<Energy, Map<number, number>>,

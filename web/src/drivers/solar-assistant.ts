@@ -16,5 +16,6 @@ export const solarAssistant = {
     forecastPower: "solar_pv_power_predicted", forecastLeft: "solar_pv_energy_remaining_today",
   },
   energy: { used: "solar_load_energy", solar: "solar_pv_energy", grid: "solar_grid_energy_in", into: "solar_battery_energy_in", out: "solar_battery_energy_out" },
+  parallelLabel: "topic",
   heartbeat: 'solar_message_total{topic="solar_assistant_inverter_1"}',
 } satisfies Partial<InverterDriver>;

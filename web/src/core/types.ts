@@ -26,6 +26,9 @@ export type CoreReading =
 export type Reading = CoreReading | (string & {});
 export type Readings = Partial<Record<Reading, number>>;
 
+/** What inverters working in parallel each carry a part of. The rest, such as volts, they share. */
+export const ADDED: ReadonlySet<Reading> = new Set(["loadPower", "loadApparent", "solarPower", "solarPower1", "solarPower2", "gridPower", "batteryPower", "batteryAmps", "batteryFromGrid"]);
+
 /** Counters in kWh that only go up, or restart from 0. */
 export const ENERGIES = ["used", "solar", "grid", "into", "out"] as const;
 export type Energy = (typeof ENERGIES)[number];
@@ -51,6 +54,8 @@ export interface InverterDriver {
   energy: Partial<Record<Energy, Metric>>;
   /** A counter that rises with every message. When it stops, the readings are old even if the store still repeats them. */
   heartbeat?: string;
+  /** The label that tells inverters in parallel apart. */
+  parallelLabel?: string;
   /** Used until the inverter reports its own. */
   defaults?: Readings;
   readings: Fact[];
@@ -124,13 +129,20 @@ export interface State {
 }
 
 /* ---- config.json ---- */
-export interface SourceConfig { type: string; [option: string]: unknown }
+export interface SourceConfig {
+  type: string;
+  /** Labels that pick this system out of a store that holds several, such as {"site": "workshop"}. "" is: without that label. */
+  match?: Record<string, string>;
+  [option: string]: unknown;
+}
 export interface SystemConfig {
   id: string;
   name: string;
   /** An id from src/drivers. */
   driver: string;
   source: SourceConfig;
+  /** Several inverters work in parallel here and are read as one: their power is added up. */
+  parallel?: boolean;
   /** An id from src/drivers/batteries.ts, when the batteries are read by themselves. */
   batteries?: string;
   /** First full day of readings, as 2026-07-09. Left out: 60 days ago. */

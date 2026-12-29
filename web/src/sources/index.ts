@@ -8,6 +8,8 @@ export interface SourceContext {
   options: SourceConfig;
   driver: InverterDriver;
   batteries: BatteryDriver | null;
+  /** Add up inverters in parallel. */
+  parallel?: boolean;
   clock: Clock;
   /** Volts below which the grid is out, and % from which the battery is full. */
   outVolts: number;
