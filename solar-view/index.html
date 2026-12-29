@@ -3,40 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f4ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15120f" media="(prefers-color-scheme: dark)">
 <title>Solar</title>
-<link rel="icon" id="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='9' fill='%23f47230'/%3E%3C/svg%3E">
+<link rel="icon" id="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='9' fill='%23c0840c'/%3E%3C/svg%3E">
 <style>
+/* The blog's look (the build-log theme in eduuh/wira360): paper and warm near-black, one goldenrod
+   accent, Space Grotesk for titles and figures, Inter for reading, JetBrains Mono for times and labels.
+   The four power colours are the page's own. Every two of them can be told apart with any
+   common colour blindness, in both themes; check that again before changing one. */
+@font-face { font-family: Inter; src: url(inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url(space-grotesk.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url(jetbrains-mono.woff2) format("woff2"); font-weight: 100 800; font-display: swap; }
 :root {
   color-scheme: light dark;
-  --page: #f4f5f3; --panel: #ffffff; --ink: #191919; --ink-2: #5f6360; --line: #e2e4e0; --axis: #bfc3bd;
-  --house: #257de0; --solar: #f47230; --grid: #00b894; --battery: #6a4ce2; --battery-2: #c0368a;
-  --bad: #c42f30; --good: #006c10; --track: #eceeea;
+  --display: "Space Grotesk", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --page: hsl(43 30% 95%); --panel: #fff; --ink: hsl(36 17% 7%); --ink-2: hsl(35 10% 33%); --line: hsl(40 20% 86%); --axis: hsl(38 10% 52%);
+  --track: hsl(40 26% 91%); --accent: hsl(43 88% 34%); --bad: hsl(4 74% 42%); --good: hsl(144 59% 30%);
+  --house: #3b94e3; --solar: #c0840c; --grid: #0c6e45; --battery: #6f2e9e; --battery-2: #db5778;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #0e100f; --panel: #191919; --ink: #efefef; --ink-2: #a3a7a3; --line: #2c2f2d; --axis: #474b48;
-    --house: #338ced; --solar: #e76624; --grid: #00a888; --battery: #9887ef; --battery-2: #e07ab8;
-    --bad: #eb6263; --good: #53c556; --track: #272a28;
+    --page: hsl(36 17% 7%); --panel: hsl(34 14% 10%); --ink: hsl(40 37% 89%); --ink-2: hsl(38 10% 62%); --line: hsl(33 14% 15%); --axis: hsl(36 8% 42%);
+    --track: hsl(34 14% 14%); --accent: hsl(42 64% 53%); --bad: hsl(4 90% 70%); --good: hsl(144 40% 60%);
+    --house: #5198f6; --solar: #ca9121; --grid: #0e8160; --battery: #9c37be; --battery-2: #e27893;
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px 48px; }
-header { display: flex; align-items: center; gap: 8px 28px; flex-wrap: wrap; padding: 14px 0; border-bottom: 1px solid var(--line); }
-.brand { font-weight: 650; font-size: 17px; display: flex; align-items: center; gap: 9px; }
-.brand::before { content: ""; width: 13px; height: 13px; border-radius: 50%; background: var(--solar); }
-nav { display: flex; gap: 2px; }
-button { font: inherit; color: var(--ink-2); background: none; border: 0; border-radius: 7px; padding: 7px 12px; min-height: 36px; cursor: pointer; }
+/* The rule and the blur run the full width of the window, past the column. */
+header { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 0 28px; flex-wrap: wrap; min-height: 64px; margin: 0 calc(50% - 50vw); padding: 0 calc(50vw - 50%); background: color-mix(in srgb, var(--page) 85%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+html { overflow-x: clip; scroll-padding-top: 80px; }
+.brand { font: 700 20px/1 var(--display); letter-spacing: -.02em; display: flex; align-items: center; gap: 9px; }
+.brand::before { content: ""; width: 13px; height: 13px; border-radius: 50%; background: var(--accent); }
+nav { display: flex; gap: 24px; }
+button { font: inherit; color: var(--ink-2); background: none; border: 0; border-radius: 4px; padding: 7px 12px; min-height: 36px; cursor: pointer; }
 button:hover { color: var(--ink); background: var(--track); }
 button[aria-selected=true], button[aria-pressed=true] { color: var(--ink); background: var(--track); font-weight: 600; }
-:focus-visible { outline: 2px solid var(--house); outline-offset: 2px; }
-#fresh { margin-left: auto; color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+nav button { padding: 7px 0; font-size: 14px; font-weight: 500; }
+nav button:hover { background: none; }
+nav button[aria-selected=true] { background: none; font-weight: 500; text-decoration: underline 2px; text-underline-offset: 8px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#fresh { margin-left: auto; color: var(--ink-2); font: 12px var(--mono); }
 #fresh::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: currentColor; }
 #fresh.live::before { background: var(--good); animation: beat 2s ease-in-out infinite; }
 @keyframes beat { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { #fresh.live::before { animation: none; } }
 #fresh.old { color: var(--bad); font-weight: 600; }
-h1 { font-size: clamp(25px, 4vw, 36px); line-height: 1.15; letter-spacing: -.02em; font-weight: 650; margin: 30px 0 6px; text-wrap: balance; }
+h1 { font-size: clamp(25px, 4vw, 36px); line-height: 1.15; font-family: var(--display); letter-spacing: -.02em; font-weight: 700; margin: 30px 0 6px; text-wrap: balance; }
 #why { color: var(--ink-2); font-size: 17px; margin: 0 0 26px; max-width: 62ch; }
 #why:empty { display: none; }
 #headline.sr + #why { margin: 20px 0 0; padding: 11px 16px; max-width: none; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--bad); border-radius: 8px; font-size: 15px; }
@@ -46,7 +62,7 @@ h1 { font-size: clamp(25px, 4vw, 36px); line-height: 1.15; letter-spacing: -.02e
 #hero { margin: 16px 0 14px; padding: 12px 18px; }
 .heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
 .heading > div { display: flex; align-items: baseline; gap: 8px; }
-.heading b { font-size: 22px; line-height: 1.2; font-weight: 650; letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.heading b { font: 600 22px/1.2 var(--display); letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .heading small { font-size: 13px; color: var(--ink-2); }
 #h-next { flex-direction: row-reverse; }
 #hero .bar { height: 12px; margin: 8px 0 11px; }
@@ -58,8 +74,8 @@ h1 { font-size: clamp(25px, 4vw, 36px); line-height: 1.15; letter-spacing: -.02e
 .bar svg { position: absolute; top: 0; height: 100%; overflow: hidden; }
 .bar path { fill: none; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1 13; animation: run 6s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .bar path { animation: none; } #hero .bar > b { transition: none; } }
-h2 { font-size: 15px; font-weight: 600; margin: 0; }
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
+h2 { font: 600 16px/1.4 var(--display); letter-spacing: -.01em; margin: 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; box-shadow: 0 1px 3px rgb(0 0 0 / .05); }
 .grid { display: grid; gap: 14px; }
 .now { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
 .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -75,7 +91,7 @@ h2 { font-size: 15px; font-weight: 600; margin: 0; }
 /* flow */
 #flow { display: block; width: 100%; height: auto; max-width: 470px; margin: auto; }
 #flow text { fill: var(--ink); text-anchor: middle; font-size: 13px; }
-#flow .w { font-size: 21px; font-weight: 650; letter-spacing: -.01em; }
+#flow .w { font: 600 21px var(--display); letter-spacing: -.01em; }
 #flow .n { fill: var(--ink-2); }
 #flow .node { fill: var(--panel); stroke-width: 2.5; }
 #flow .icon { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -103,15 +119,15 @@ dl { margin: 0; }
 .today { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px 0; margin-left: -19px; }
 .today > div { padding: 2px 16px 2px 19px; border-left: 1px solid var(--line); }
 dt { color: var(--ink-2); font-size: 13px; }
-.today dd { margin: 1px 0 0; font-size: 25px; font-weight: 650; letter-spacing: -.02em; }
-.today small, .multi small, .unit { font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
+.today dd { margin: 1px 0 0; font: 600 26px/1.4 var(--display); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.today small, .multi small, .unit { font: 500 14px Inter, system-ui, sans-serif; letter-spacing: 0; color: var(--ink-2); }
 .today p { margin: 0; font-size: 13px; color: var(--ink-2); }
 
 /* today against yesterday: one small chart per total, climbing through the day */
 .multi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 30px; margin-top: 8px; }
 .multi dt { display: flex; align-items: center; gap: 7px; }
 .multi dt::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
-.multi dd { margin: 1px 0 0; font-size: 25px; font-weight: 650; letter-spacing: -.02em; }
+.multi dd { margin: 1px 0 0; font: 600 26px/1.4 var(--display); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .multi p { margin: 2px 0 10px; font-size: 13px; color: var(--ink-2); min-height: 22px; }
 .chip { display: inline-block; border-radius: 6px; padding: 1px 7px; margin-right: 5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
 /* one column a day: how much of it the grid was out */
@@ -131,14 +147,14 @@ td .part { display: inline-block; vertical-align: middle; width: 54px; margin: 0
 .cells small { display: block; color: var(--ink-2); font-size: 12px; }
 .pack .bar { margin-bottom: 8px; }
 .facts dt { font-size: 15px; } .facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
-code { font: 13px/1.5 ui-monospace, Consolas, monospace; user-select: all; overflow-wrap: anywhere; }
-a { color: inherit; }
+code { font: 13px/1.5 var(--mono); user-select: all; overflow-wrap: anywhere; }
+a { color: inherit; text-decoration-color: color-mix(in srgb, var(--accent) 60%, transparent); text-underline-offset: 3px; } a:hover { text-decoration-color: currentColor; }
 .note { color: var(--ink-2); font-size: 13px; margin: 12px 0 0; }
 
 /* charts */
 .chart { position: relative; touch-action: pan-y; }
 .chart svg { display: block; width: 100%; overflow: visible; }
-.chart text { fill: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart text { fill: var(--ink-2); font: 11px var(--mono); }
 .tip { position: absolute; top: 0; pointer-events: none; background: var(--panel); border: 1px solid var(--axis); border-radius: 8px; padding: 7px 10px; font-size: 13px; white-space: nowrap; box-shadow: 0 4px 14px rgb(0 0 0 / .14); z-index: 2; }
 .tip div { display: flex; justify-content: space-between; gap: 16px; } .tip div b { font-variant-numeric: tabular-nums; }
 .empty { color: var(--ink-2); display: grid; place-items: center; }
@@ -146,7 +162,7 @@ a { color: inherit; }
 .scroll { overflow: auto; max-height: 520px; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { text-align: right; padding: 8px 12px; border-top: 1px solid var(--line); white-space: nowrap; }
-th { position: sticky; top: 0; background: var(--panel); color: var(--ink-2); font-weight: 500; font-size: 13px; border: 0; }
+th { position: sticky; top: 0; background: var(--panel); color: var(--ink-2); font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .05em; border: 0; }
 th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-child, td:last-child { padding-right: 0; }
 [hidden] { display: none !important; }
 
@@ -159,7 +175,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; } th:last-ch
   .wrap { padding: 0 14px 32px; } .panel { padding: 14px; } #hero { padding: 10px 14px; }
   .heading > div { display: block; } .heading b, .heading small { display: block; } #h-next { text-align: right; }
   #hero .levels { justify-content: space-between; gap: 8px; } #hero .levels b { display: block; margin: 0; }
-  nav { order: 3; width: 100%; } nav button { flex: 1; padding: 7px 4px; }
+  header { padding-top: 12px; } nav { order: 3; width: 100%; gap: 0; justify-content: space-between; } nav button { min-height: 44px; }
   h1 { margin-top: 20px; } #why { font-size: 16px; margin-bottom: 18px; }
   th, td { padding: 8px 7px; }
 }
@@ -496,7 +512,7 @@ const WIRES = {
 };
 const ARROW = { solar: [220, 116, 0], grid: [144, 178, -90], house: [296, 178, -90], battery: [220, 232, 180] };   // x, y, turn from pointing down
 const FAVICON = colour => `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='9' fill='%23${colour}'/%3E%3C/svg%3E`;
-function badge(text, bad) { document.title = `${text} · Solar`; $("icon").href = FAVICON(bad ? "c42f30" : "f47230"); }
+function badge(text, bad) { document.title = `${text} · Solar`; $("icon").href = FAVICON(bad ? "ba271c" : "c0840c"); }
 function flow(p) {
   const el = $("flow"), on = { solar: p.solar > 20, grid: p.grid > 20, house: p.load > 20, battery: Math.abs(p.batt) > 20 };
   const key = JSON.stringify([on, p.batt > 0, p.up]);
