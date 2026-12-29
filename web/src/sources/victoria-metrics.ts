@@ -23,8 +23,8 @@ export function queries({ driver, batteries, outVolts, fullAt, parallel, options
   /* Averages, as one inverter can have two series for a moment while its exporter restarts. */
   const together = (id: Reading, q: string) => !parallel || !ADDED.has(id) ? `avg(${q})` : driver.parallelLabel ? `sum(avg(${q}) by (${driver.parallelLabel}))` : `sum(${q})`;
   const of = (id: Reading) => driver.metrics[id]!;
-  /* The most of the sum is not the sum of the mosts. Longer steps than a minute miss short peaks. */
-  const top = (f: "max" | "tmax", id: Reading, seconds: number) => parallel && ADDED.has(id) ? `${f}_over_time(${together(id, name(of(id)))}[${seconds}s:1m])` : `max(${f}_over_time(${name(of(id))}[${seconds}s]))`;
+  /* The most of the sum is not the sum of the mosts. So: the most of each within a minute, added up. */
+  const top = (f: "max" | "tmax", id: Reading, seconds: number) => parallel && ADDED.has(id) ? `${f}_over_time(${together(id, `max_over_time(${name(of(id))}[1m])`)}[${seconds}s:1m])` : `max(${f}_over_time(${name(of(id))}[${seconds}s]))`;
   const load = name(driver.metrics.loadPower), volts = driver.metrics.gridVolts, charge = driver.metrics.charge;
   /* A reader sometimes hangs and repeats its last reading, for 84 hours once. A load above
      zero that does not move at all for an hour is not real. */

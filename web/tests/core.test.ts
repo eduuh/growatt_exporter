@@ -86,7 +86,7 @@ group("queries", () => {
     const q = make({ gridVolts: "volts" }, { parallel: true });
     expect(q.average("loadPower", 900)).toBe("sum(avg(avg_over_time(load[900s])) by (topic))");
     expect(q.average("gridVolts", 900)).toBe("avg(avg_over_time(volts[900s]))");
-    expect(q.peak("loadPower", 900)).toBe("max_over_time(sum(avg(load) by (topic))[900s:1m])");
+    expect(q.peak("loadPower", 900)).toBe("max_over_time(sum(avg(max_over_time(load[1m])) by (topic))[900s:1m])");
   });
   it("asks nothing about what the inverter does not report", () => expect(make({})).toMatchObject({ outHours: undefined, gotFull: undefined, packs: null }));
 });
