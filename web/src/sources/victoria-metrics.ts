@@ -63,17 +63,24 @@ export function daily(ends: number[]): [number, number][] {
   return runs;
 }
 
+const urlOf = (options: SourceContext["options"]) => String(options.url || "api/v1/").replace(/\/?$/, "/");
+async function api(url: string, path: string, params: Record<string, string | number>): Promise<Result> {
+  const r = await fetch(`${url}${path}?` + new URLSearchParams({ nocache: "1", ...params } as Record<string, string>));
+  if (!r.ok) throw new Error(`${path}: ${r.status}`);
+  return (await r.json()).data.result;
+}
+
 /** options: url, the store's API, by default next to the page; match, see SourceConfig. */
 export const victoriaMetrics: SourceKind = {
   id: "victoria-metrics",
+  name: "VictoriaMetrics",
+  async find(options, driver) {
+    const load = driver.metrics.loadPower;
+    return (await api(urlOf(options), "query", { query: typeof load === "string" ? load : load.metric })).map(r => r.metric);
+  },
   make(context): Source {
-    const { driver, batteries } = context, q = queries(context), url = String(context.options.url ?? "api/v1/");
-    async function api(path: string, params: Record<string, string | number>): Promise<Result> {
-      const r = await fetch(`${url}${path}?` + new URLSearchParams({ nocache: "1", ...params } as Record<string, string>));
-      if (!r.ok) throw new Error(`${path}: ${r.status}`);
-      return (await r.json()).data.result;
-    }
-    const instant = (query: string, at?: number) => api("query", at ? { query, time: at } : { query });
+    const { driver, batteries } = context, q = queries(context), url = urlOf(context.options);
+    const instant = (query: string, at?: number) => api(url, "query", at ? { query, time: at } : { query });
     const one = async (query: string, at?: number) => { const r = await instant(query, at); return r.length ? +r[0]!.value[1] : null; };
     /** Points by the label r, or by "" when the query has none. */
     async function ranges(query: string, start: number, end: number, step: number): Promise<Record<string, Point[]>> {
@@ -83,7 +90,7 @@ export const victoriaMetrics: SourceKind = {
         const [a, b] = [await ranges(query, start, split - step, step), await ranges(query, split, end, step)];
         return Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, [...a[k] ?? [], ...b[k] ?? []]]));
       }
-      return Object.fromEntries((await api("query_range", { query, start, end, step })).map(r => [r.metric.r ?? "", r.values.map(([t, v]): Point => [t, +v])]));
+      return Object.fromEntries((await api(url, "query_range", { query, start, end, step })).map(r => [r.metric.r ?? "", r.values.map(([t, v]): Point => [t, +v])]));
     }
     const range = async (query: string, start: number, end: number, step: number) => (await ranges(query, start, end, step))[""] ?? [];
     async function perDay(query: string | undefined, ends: number[]): Promise<Record<string, Point[]>> {

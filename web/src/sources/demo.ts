@@ -9,6 +9,7 @@ interface Moment extends Record<Energy, number> { loadPower: number; solarPower:
 /** options: seed, a number. */
 export const demo: SourceKind = {
   id: "demo",
+  name: "Made-up readings, to try it out",
   make({ options, clock, outVolts, fullAt, batteries }): Source {
     const seed = Number(options.seed ?? 1), noise = (n: number) => { const x = Math.sin(n * 12.9898 + seed * 78.233) * 43758.5453; return x - Math.floor(x); };
     const start = clock.addDays(now(), -SPAN), made: Moment[] = [];

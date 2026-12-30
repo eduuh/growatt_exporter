@@ -64,6 +64,12 @@ export function Week() {
 
 Then, in `src/pages/index.ts`: `{ id: "week", title: "Week", View: Week }`.
 
+## Setting up a site
+
+The button at the top right opens setup, and so does a site that has no `config.json` yet. It asks about the site, then finds an inverter's readings in the store and shows them before you add it. When the store holds several inverters it lists them, and writes the `match` for you.
+
+What you set up is kept in your browser only. The page has no login, so it cannot change what others see: for that, download `config.json` from the last step and put it next to the page's files. Setup keeps options it does not ask about, such as `connect`.
+
 ## config.json
 
 Read when the page opens, so a site is set up without building anything. `public/config.json` is the demo's; put your own next to the built files. Every option is described in `SiteConfig` and `SystemConfig` in `src/core/types.ts`. A small one:
