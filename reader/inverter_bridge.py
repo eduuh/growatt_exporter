@@ -406,6 +406,8 @@ def decode_settings(regs):
 #     it with 97 A and its voltage and charge rose.
 #   - it always claims 4.3 A more into the battery than there is. At rest it says 4.3 A, with
 #     and without the grid. In use it says about 84 W less than the load alone takes.
+#   - on the grid without a load it says 0.1 A, the least it can: 24 W for hours on 2027-01-02, while
+#     the main meter had 4.5 W for the whole house, and 3.9 W with the SRNE at 0 A.
 #   - one answer in five is damaged. Some are wrong with a right checksum: a block of only
 #     zeros, or a charge of 31881%. So each block is checked, and asked for again. A setting
 #     counts once three answers agree, or one agrees with what it was: see steady().
@@ -438,6 +440,7 @@ NO_BATTERY_LINK = 58
 
 
 SRNE_AMPS_TOO_MANY = 43  # tenths of an ampere
+SRNE_GRID_NOISE = 1  # tenths of an ampere: no more than this from the grid is nothing
 
 
 def s16(value):
@@ -516,6 +519,7 @@ def decode_srne(regs):
     """Topic suffix -> number, from register -> value."""
     soc, volts, current = regs[0x0100], regs[0x0101] / 10, (-s16(regs[0x0102]) - SRNE_AMPS_TOO_MANY) / 10
     grid_volts, solar = regs[0x0213] / 10, regs[0x0109]
+    grid_amps = regs[0x0214] / 10 if regs[0x0214] > SRNE_GRID_NOISE else 0
     return {
         "battery_1/current": current,
         "battery_1/power": round(volts * current),
@@ -528,7 +532,7 @@ def decode_srne(regs):
         "inverter_1/battery_voltage": volts,
         "inverter_1/grid_frequency": regs[0x0215] / 100,
         # It reports no watts for the grid. This is volts times amps, so a little high.
-        "inverter_1/grid_power": round(grid_volts * regs[0x0214] / 10),
+        "inverter_1/grid_power": round(grid_volts * grid_amps),
         "inverter_1/grid_voltage": grid_volts,
         "inverter_1/load_apparent_power": regs[0x021C],
         "inverter_1/load_percentage": regs[0x021F],

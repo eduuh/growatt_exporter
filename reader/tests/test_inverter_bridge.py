@@ -186,6 +186,12 @@ class Srne(unittest.TestCase):
         got, _ = ib.read_srne(SrnePort(regs))
         self.assertEqual((got["battery_1/power"], got["inverter_1/battery_power_from_ac"]), (0, 0))
 
+    def test_the_least_grid_current_is_nothing(self):
+        """It said 0.1 A, 24 W, on 2027-01-02, also while the main meter had 4.5 W for the whole house."""
+        for tenths, watts in ((0, 0), (1, 0), (2, 47)):
+            regs = {**SRNE, 0x0212: (3718, 2370, tenths, 5035, 2361, 0, 5035, 0, 0, 0, 0, 0, 43, 0)}
+            self.assertEqual(ib.read_srne(SrnePort(regs))[0]["inverter_1/grid_power"], watts, tenths)
+
     def test_an_impossible_setting_is_left_out(self):
         self.assertNotIn("inverter_1/to_grid_battery_capacity", ib.read_srne_settings(SrnePort({**SRNE, 0xE01F: (62771,)})))
 
